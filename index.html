@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌾 Previsão Agrícola - Rondon</title>
+  <style>
+    body { 
+      font-family: 'Segoe UI', Arial, sans-serif; 
+      margin: 10px; 
+      background: linear-gradient(135deg, #e8f5e9, #f0f8f0); 
+    }
+    h1 { color: #1b5e20; text-align: center; margin-bottom: 5px; }
+    .subtitle { text-align: center; color: #2e7d32; margin-top: 0; }
+    button { 
+      display: block; margin: 15px auto; padding: 14px 28px; 
+      background: #2e8b57; color: white; border: none; 
+      font-size: 17px; border-radius: 50px; box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    button:hover { background: #3cb371; }
+
+    table { 
+      width: 100%; border-collapse: collapse; margin: 12px 0; 
+      background: white; border-radius: 12px; overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    th, td { padding: 9px 6px; text-align: center; border-bottom: 1px solid #ddd; }
+    th { background: #1b5e20; color: white; }
+    tr:hover { background: #f1f8e9; }
+
+    .section { margin-top: 25px; }
+    .dica { 
+      background: #e8f5e9; padding: 15px; border-radius: 12px; 
+      margin: 20px 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+  <h1>🌾 Previsão Agrícola</h1>
+  <p class="subtitle"> Linha São Carlos - Mal. Cdo. Rondon- PR</p>
+  <button onclick="carregar()">🔄 Atualizar Previsão Agora</button>
+  <p style="text-align:center"><strong>Última atualização:</strong> <span id="hora"></span></p>
+
+  <div id="conteudo"></div>
+
+  <script>
+    const diasSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+    async function carregar() {
+      const div = document.getElementById("conteudo");
+      div.innerHTML = "<p>🔄 Carregando previsão para 5 dias horários...</p>";
+
+      try {
+        const url = "https://api.open-meteo.com/v1/forecast?latitude=-24.305&longitude=-54.154" +
+                    "&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min," +
+                    "precipitation_sum,precipitation_probability_max,et0_fao_evapotranspiration," +
+                    "relative_humidity_2m_mean,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant," +
+                    "soil_moisture_0_to_7cm_mean,shortwave_radiation_sum" +
+                    "&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m" +
+                    "&timezone=America/Sao_Paulo&forecast_days=16";
+        
+        const res = await fetch(url);
+        const json = await res.json();
+        const d = json.daily;
+        const h = json.hourly;
+
+        let html = "<h2 style='color:#1b5e20;'>📅 Previsão Diária (16 dias)</h2>";
+
+        // Tabela Diária
+        html += "<table><tr><th>Data</th><th>Máx</th><th>Mín</th><th>Sensação</th><th>Chuva</th><th>Prob</th><th>ET₀</th><th>UR%</th><th>Vento</th><th>Rajada</th><th>Direção</th><th>Solo</th><th>Rad</th></tr>";
+
+        for (let i = 0; i < d.time.length; i++) {
+          const data = d.time[i].split('-').reverse().join('/');
+          let dir = d.wind_direction_10m_dominant[i] || 0;
+          let dirTexto = "N";
+          if (dir < 22.5) dirTexto = "N";
+          else if (dir < 67.5) dirTexto = "NE";
+          else if (dir < 112.5) dirTexto = "L";
+          else if (dir < 157.5) dirTexto = "SE";
+          else if (dir < 202.5) dirTexto = "S";
+          else if (dir < 247.5) dirTexto = "SO";
+          else if (dir < 292.5) dirTexto = "O";
+          else dirTexto = "NO";
+
+          html += "<tr><td><b>" + data + "</b></td>" +
+            "<td>" + d.temperature_2m_max[i] + "°</td>" +
+            "<td>" + d.temperature_2m_min[i] + "°</td>" +
+            "<td>" + d.apparent_temperature_max[i] + " / " + d.apparent_temperature_min[i] + "</td>" +
+            "<td>" + d.precipitation_sum[i] + "</td>" +
+            "<td>" + d.precipitation_probability_max[i] + "%</td>" +
+            "<td>" + (d.et0_fao_evapotranspiration[i] || 0).toFixed(1) + "</td>" +
+            "<td>" + (d.relative_humidity_2m_mean[i] || 0).toFixed(0) + "</td>" +
+            "<td>" + (d.wind_speed_10m_max[i] || 0).toFixed(1) + "</td>" +
+            "<td>" + (d.wind_gusts_10m_max[i] || 0).toFixed(1) + "</td>" +
+            "<td>" + dirTexto + " (" + Math.round(dir) + "°)</td>" +
+            "<td>" + (d.soil_moisture_0_to_7cm_mean[i] || 0).toFixed(3) + "</td>" +
+            "<td>" + (d.shortwave_radiation_sum[i] || 0).toFixed(0) + "</td></tr>";
+        }
+        html += "</table>";
+
+        // === PREVISÃO HORÁRIA - 5 DIAS ===
+        html += "<div class='section'><h2 style='color:#1b5e20;'>⏰ Previsão Horária (5 dias)</h2>";
+
+        for (let dia = 0; dia < 5; dia++) {
+          const dataHora = h.time[dia * 24];
+          const dataObj = new Date(dataHora);
+          const diaSemana = diasSemana[dataObj.getDay()];
+          const dataFormatada = dataObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+          
+          html += `<h3>${diaSemana} - ${dataFormatada}</h3>`;
+          html += "<table><tr><th>Horário</th><th>Temp °C</th><th>UR %</th><th>Chuva mm</th><th>Vento km/h</th><th>Rajada km/h</th></tr>";
+          
+          for (let i = dia * 24; i < (dia + 1) * 24; i++) {
+            const hora = h.time[i].substring(11, 16);
+            html += "<tr>" +
+              "<td><b>" + hora + "</b></td>" +
+              "<td>" + h.temperature_2m[i] + "</td>" +
+              "<td>" + h.relative_humidity_2m[i] + "</td>" +
+              "<td>" + (h.precipitation[i] || 0) + "</td>" +
+              "<td>" + (h.wind_speed_10m[i] || 0).toFixed(1) + "</td>" +
+              "<td>" + (h.wind_gusts_10m[i] || 0).toFixed(1) + "</td>" +
+              "</tr>";
+          }
+          html += "</table>";
+        }
+
+        html += "</div>";
+
+        // Dicas
+        html += `
+          <div class="dica">
+            <strong>💡 Dicas Agrícolas:</strong><br>
+            • ET₀ alto + vento forte = maior necessidade de irrigação<br>
+            • Umidade relativa baixa + vento = risco de desidratação das plantas<br>
+            • Umidade do solo abaixo de 0.20 = atenção à seca
+          </div>`;
+
+        div.innerHTML = html;
+        document.getElementById("hora").textContent = new Date().toLocaleString('pt-BR');
+
+      } catch (e) {
+        div.innerHTML = "<p style='color:red'>Erro ao carregar. Verifique sua internet.</p>";
+      }
+    }
+
+    window.onload = carregar;
+  </script>
+</body>
+</html>
